@@ -197,6 +197,8 @@
   let top = if edge == none { x => h / 2 } else { edge }
   let pd = (:)
   for p in ports {
+    assert(type(p) == array, message: "ports must be a list of (name, side, pos); a single "
+      + "port needs a trailing comma: ((name, side, pos),)")
     let (n, side, pos) = p.slice(0, 3)
     let xy = if side == "west" { (-w / 2, h / 2 - pos) }
       else if side == "east" { (w / 2, h / 2 - pos) }
@@ -400,12 +402,18 @@
 
 // Box with an optional pattern above its title; clocks names the ports with a clock notch, for
 // blocks that work on a clock. Otherwise the region shows the clock.
-#let block(..size, title: none, sub: none, pattern: none, ports: (), clocks: ()) = {
+// Optional blocks (present by a configuration parameter) have a dashed outline; kind fills
+// the block by its function (theme [kind])
+#let block(..size, title: none, sub: none, pattern: none, ports: (), clocks: (),
+           optional: false, kind: none) = {
   let (w, h) = if size.pos().len() == 2 { size.pos() } else { std }
   let pd = on-box(w, h, ports)
+  assert(kind == none or kind in theme.kind, message: "unknown kind " + repr(kind)
+    + "; theme.toml [kind] has " + theme.kind.keys().join(", "))
+  let fill = if kind == none { paper } else { rgb(theme.kind.at(kind).first()) }
   make(w, h, pd, P => {
-    draw.rect(P((-w / 2, -h / 2)), P((w / 2, h / 2)), fill: paper, radius: 0.8,
-      stroke: pen("symbol"))
+    draw.rect(P((-w / 2, -h / 2)), P((w / 2, h / 2)), fill: fill, radius: 0.8,
+      stroke: pen("symbol", dash: if optional { (2pt, 1.5pt) }))
     if pattern != none { fill-area(P, (0, h / 2 - 4), pattern, w - 2.5, 4) }
     for c in clocks { notch(P, pd.at(c).slice(0, 2), pd.at(c).at(2)) }
   }, title: title, sub: sub, ..below(w, h, pattern))
@@ -823,9 +831,10 @@
 ////////////
 
 // Clock or power domain; clk is the height where its clock enters on the left
+// A clock domain, or with dom: none a module boundary that lets the domain show through
 #let region(a, b, title, dom: "sys", sub: none, clk: none) = {
   grouped("region " + title, {
-    draw.rect(a, b, fill: tint(dom), radius: 1.5,
+    draw.rect(a, b, fill: if dom != none { tint(dom) }, radius: 1.5,
       stroke: pen("detail", color: dom, dash: "dashed"))
     let corner = (a, "|-", b)
     note((rel: (1, -1), to: corner), title, anchor: "north-west", size: heading-size,

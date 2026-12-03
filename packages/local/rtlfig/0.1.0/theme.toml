@@ -32,3 +32,13 @@ tx = "#2f66b3"
 rx = "#2f8446"
 sys = "#6a6a6a"
 scan = "#8243a3"
+
+# Block fills by function, where colour does not mean clock domain: light, mid and dark shade
+# of the PULP colour sheet. block(kind: "core") fills with the light one.
+[kind]
+core = ["#d49996", "#c26f6a", "#a8322c"]
+memory = ["#89b4d8", "#5895c7", "#1269b0"]
+interconnect = ["#8bc39c", "#5baa73", "#168638"]
+accelerator = ["#f9caa2", "#f6b47c", "#f29545"]
+peripheral = ["#c882b4", "#b14f95", "#910569"]
+background = ["#dddddd", "#bababa", "#8d8d8d"]

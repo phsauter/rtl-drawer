@@ -18,10 +18,10 @@ All sizes are grid units (3 pt). Symbols are values; `put` draws them. Ports bec
 | Call | Use |
 |---|---|
 | `note(pt, text, anchor: "center", pad: 0.8, size: small-size, weight: "regular", color: none)` | Text whose `anchor` side touches `pt` (with a small gap); checked by the lint. |
-| `region(a, b, title, dom: "sys", sub: none, clk: none)` | Shaded clock or power domain from corner `a` to `b`; `clk` is the height where its clock triangle sits on the left edge. Draw regions first. |
+| `region(a, b, title, dom: "sys", sub: none, clk: none)` | Shaded clock or power domain from corner `a` to `b`; `clk` is the height where its clock triangle sits on the left edge. With `dom: none`, an unfilled module boundary. Draw regions first, domains before modules. |
 | `span(x0, x1, y, title, color: none)` | Bracket over columns, e.g. module names above the regions. |
 | `legend(at, ((kind, color, text), ...))` | Line samples; `kind` is `"bus"`, `"sig"` or `"dash"`. |
-| `flag(pt, name, kind: "in", side: "west", color: none)` | Port of the figure at a wire end; `kind` is `"in"`, `"out"` or `"inout"`; `side` is where the flag and name lie. |
+| `flag(pt, name, kind: "in", side: "west", color: none)` | Port of the figure at a wire end; `kind` is `"in"`, `"out"` or `"inout"`; `side` is where the flag and name lie, the side away from the wire: a wire coming from the east needs `side: "west"`, one coming from above needs a `side` of `"west"` or `"east"`, never `"south"`. |
 | `pin(pt, name)` | Pin on a macro edge. |
 | `const(pt, value, side: "east")` | Constant driving a port, e.g. a mux input. |
 
@@ -29,7 +29,7 @@ All sizes are grid units (3 pt). Symbols are values; `put` draws them. Ports bec
 
 | Call | Use |
 |---|---|
-| `wire(p0, p1, ..., kind: "sig", color: none, arrow: true, both: false, dash: none)` | Rectilinear wire through points or anchors, arrow at the end. `kind: "bus"` is thick. `color` only for clocks. |
+| `wire(p0, p1, ..., kind: "sig", color: none, arrow: true, both: false, dash: none)` | Wire through points or anchors, arrow at the end; consecutive points must share x or y. `kind: "bus"` is thick. `color` only for clocks. |
 | `hv(a, b)`, `vh(a, b)` | One-bend routes: `wire(..hv(a, b))`. |
 | `hvh(a, b, x: none)` | Two-bend route, with the vertical segment at `x` (default halfway). |
 | `dot(pt, color: none)` | Junction; every T-junction needs one. |
@@ -78,7 +78,7 @@ in the theme: `sys`, `tx`, `rx`, `analog`, `scan`).
 
 | Symbol | Notes |
 |---|---|
-| `block(w, h, title:, sub:, pattern:, ports:, clocks: ())` | Rounded box; size defaults to 16 × 14. `pattern` draws an icon above the title; `clocks` names ports that get a clock notch. |
+| `block(w, h, title:, sub:, pattern:, ports:, clocks: (), optional: false, kind: none)` | Rounded box; size defaults to 16 × 14. `pattern` draws an icon above the title; `clocks` names ports that get a clock notch; `optional` dashes the outline; `kind` fills it by function: `"core"`, `"memory"`, `"interconnect"`, `"accelerator"`, `"peripheral"`, `"background"`. No `dom`: a block's clock domain is the region it is in. |
 | `fsm(w, h, title:, sub:, pattern:, ports:, dom:)` | State machine: corners in the domain colour. `sub` is a string or a list of lines. |
 | `headed(title, pattern, sub:, w: 18, body: 8, ports:, clocks:, dom:)` | Title in a coloured control head, pattern in the body; ports `in` and `out` at the body middle. Upright. |
 | `scan-chain(title, n: 8, ...)`, `reg-file(title, columns: ("addr", "data"), ...)` | `headed` with a chain or a table. |
@@ -90,6 +90,52 @@ in the theme: `sys`, `tx`, `rx`, `analog`, `scan`).
 removed:)`, `frame(check:)`, `steps(limit:)`, `bits(value)`, `window(n:, first:, last:)`, `drop`,
 `clock-wave`, `pll-loop`. `queues`, `ring`, `entries` and `slots` need the taller body of
 `headed`.
+
+## Sizes and port offsets
+
+Size (w × h) and port positions relative to the centre, facing east, in grid units. Facing
+west mirrors x; facing north or south rotates. `put(id, s, at: p, anchor: "d")` puts port `d` on
+`p`, so a symbol placed by a port on the grid has all its ports on the grid only if their
+offsets differ by whole units; otherwise place it by the port its wire needs.
+Boxes (`block`, `fsm`, `headed`, `funnel`, `interface`) have the size you give and only the
+ports you list.
+
+| Symbol | Size | Ports |
+|---|---|---|
+| `reg()` | 5 × 14 | `d` (-2.5, -2), `q` (2.5, -2), `clk` (0, 7), `en` (-2.5, 5), `clr` (2.5, 5) |
+| `reg(small: true)` | 3 × 8.4 | `d` (-1.5, -1.2), `q` (1.5, -1.2), `clk` (0, 4.2), `en` (-1.5, 2.8), `clr` (1.5, 2.8) |
+| `sync()` | 8 × 8.4 | `q` (4, -1.2), `d` (-4, -1.2) |
+| `sync(reset: true)` | 8 × 11.4 | `q` (4, 0.3), `rst` (-4, -5.7) |
+| `ff()` | 7 × 16 | `clk` (-3.5, 5.5), `d` (-3.5, -1), `q` (3.5, -1), `qn` (3.5, -5) |
+| `ff(preset: true)` | 7 × 18 | `clk` (-3.5, 7), `d` (-3.5, -2), `q` (3.5, -2), `qn` (3.5, -6), `set` (-3.5, 4) |
+| `ram()` | 10 × 21 | `clk` (-5, 8.5), `adr` (-5, 5.5), `we` (-5, 2.5), `d` (-5, -5.5), `q` (5, -5.5) |
+| `ram(dual: false)` | 10 × 21 | `clk` (-5, 8.5), `adr` (-5, 5.5), `we` (-5, 2.5), `dq` (5, -5.5) |
+| `fifo()` | 10 × 10 | `in` (-4, 0), `out` (5, 0) |
+| `array()` | 10 × 10 | `adr` (0, 5), `out` (5, 0), `in` (-5, 0) |
+| `cdc-fifo(..)` | 18 × 15 | `in` (-9, -3.5), `out` (9, -3.5) |
+| `buf()` | 4.38 × 5 | `in` (-2.19, 0), `out` (2.19, 0) |
+| `buf(inv: true)` | 5.38 × 5 | `in` (-2.69, 0), `out` (2.69, 0) |
+| `gate(op)` | 6 × 8 | `out` (3, 0), `in0` (-3, 2), `in1` (-3, -2) |
+| `gate(op, n: 3)` | 6 × 12 | `out` (3, 0), `in0` (-3, 4), `in1` (-3, 0), `in2` (-3, -4) |
+| `clock-gate()` | 7 × 8 | `clk` (-3.5, 0), `en` (0, 4), `out` (3.5, 0) |
+| `mux(2)` | 4 × 9 | `in0` (-2, 2), `in1` (-2, -2), `out` (2, 0), `sel` (0, -3.25) |
+| `mux(3)` | 4 × 12 | `in0` (-2, 4), `in1` (-2, 0), `in2` (-2, -4), `out` (2, 0), `sel` (0, -4.75) |
+| `mux(4)` | 4 × 16 | `in0` (-2, 6), `in1` (-2, 2), `in2` (-2, -2), `in3` (-2, -6), `out` (2, 0), `sel` (0, -6.75) |
+| `demux(2)` | 4 × 9 | `out0` (2, 2), `out1` (2, -2), `in` (-2, 0), `sel` (0, -3.25) |
+| `adder()` | 7 × 14 | `a` (-3.5, 4), `b` (-3.5, -4), `out` (3.5, 0) |
+| `adder(small: true)` | 5 × 9 | `a` (-2.5, 3), `b` (-2.5, -3), `out` (2.5, 0) |
+| `alu(..)` | 7 × 14 | `a` (-3.5, 4), `b` (-3.5, -4), `out` (3.5, 0), `op` (0, 5.5) |
+| `compare(op)` | 7 × 14 | `a` (-2.5, 4), `b` (-2.5, -4), `out` (3.5, 0) |
+| `multiplier` | 12 × 14 | `a` (-6, 4), `b` (-6, -4), `hi` (6, 4), `lo` (6, -4) |
+| `increment()` | 8 × 7 | `in` (-3, 0), `out` (4, 0) |
+| `shift(s)` | 5 × 10 | `in` (-2.5, 0), `out` (2.5, 0) |
+| `shifter()` | 5 × 10 | `out` (2.5, 0), `n` (0, 3.75), `s` (0, -3.75), `in` (-2.5, 0) |
+| `bit-adder()` | 9 × 8 | `a` (2, 4), `b` (-2, 4), `s` (0, -4), `co` (4.5, 0) |
+| `bit-adder(full: true)` | 9 × 8 | `a` (2, 4), `b` (-2, 4), `s` (0, -4), `co` (4.5, 0), `ci` (-3.5, 0) |
+| `node(op)` | 7 × 7 | `in` (-3.5, 0), `out` (3.5, 0), `n` (0, 3.5), `s` (0, -3.5) |
+| `lut` | 10 × 10 | `in` (-5, 0), `out` (5, 0) |
+| `delay()` | 11 × 4 | `in` (-5.5, 0), `out` (5.5, 0) |
+| `cloud()` | 11 × 12 | `in` (-5.3, 0), `out` (4.1, 0) |
 
 ## Text and theme
 
