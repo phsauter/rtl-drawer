@@ -1,0 +1,56 @@
+#!/bin/bash
+# Renders an RTL figure: fig.typ -> fig.svg (editable in Inkscape), fig.pdf and fig.png, and prints
+# the lint findings. Exits 1 if there are any, 2 if rendering fails.
+#
+# Usage: rtlfig [--theme theme.toml] [--out prefix] [--root dir] fig.typ
+#   --theme  theme values to change; default: theme.toml next to the figure, if there is one
+#   --out    output path without extension; default: the figure's path without .typ
+#   --root   Typst project root, for figures that read files above their folder; default: the
+#            figure's folder
+# Environment: DPI of the PNG (default 200), RTLFIG_TYPST to use another typst binary.
+set -euo pipefail
+home=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+
+theme_file= out= root=
+while [[ $# -gt 1 ]]; do
+  case $1 in
+    --theme) theme_file=$2; shift 2 ;;
+    --out) out=$2; shift 2 ;;
+    --root) root=$2; shift 2 ;;
+    *) echo "unknown option $1" >&2; exit 2 ;;
+  esac
+done
+[[ $# -eq 1 && $1 == *.typ && -f $1 ]] || { sed -n 5,11p "$0" | cut -c3- >&2; exit 2; }
+fig=$(readlink -f "$1")
+out=${out:-${fig%.typ}}
+root=${root:-$(dirname "$fig")}
+if [[ -z $theme_file && -f $(dirname "$fig")/theme.toml ]]; then
+  theme_file=$(dirname "$fig")/theme.toml
+fi
+
+bin=${RTLFIG_TYPST:-$home/.tools/typst/typst}
+[[ -x $bin ]] || { echo "no typst at $bin; run $home/install.sh" >&2; exit 2; }
+theme=
+if [[ -n $theme_file ]]; then theme=$(cat "$theme_file"); fi
+typst() {
+  "$bin" "$1" --root "$root" --package-path "$home/packages" \
+    --package-cache-path "$home/.tools/cache" --input "theme=$theme" "${@:2}"
+}
+
+rm -f "$out.svg" "$out.pdf" "$out.png"
+typst compile "$fig" "$out.pdf" || exit 2
+typst compile --input svg=1 "$fig" "$out.svg" || exit 2
+python3 -I "$home/bin/svg.py" "$out.svg" || exit 2
+if command -v inkscape > /dev/null; then
+  # From the rebuilt SVG, so the PNG shows what Inkscape users will edit
+  log=$(inkscape --export-type=png --export-dpi="${DPI:-200}" --export-filename="$out.png" \
+    "$out.svg" 2>&1) || { echo "$log" >&2; exit 2; }
+else
+  typst compile --format png --ppi "${DPI:-200}" "$fig" "$out.png" || exit 2
+fi
+if grep -q oklab "$out.svg"; then echo "oklab() colours in $out.svg, Inkscape draws them black"; fi
+typst eval 'query(<lint>).first().value' --in "$fig" | python3 -I -c '
+import json, sys
+found = json.load(sys.stdin)
+print(*found, "{} lint findings".format(len(found)), sep="\n")
+sys.exit(1 if found else 0)'

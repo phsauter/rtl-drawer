@@ -1,0 +1,7 @@
+[package]
+name = "rtlfig"
+version = "0.1.0"
+entrypoint = "rtl.typ"
+authors = ["rtl-figures"]
+license = "Apache-2.0"
+description = "RTL schematic symbols on CeTZ"

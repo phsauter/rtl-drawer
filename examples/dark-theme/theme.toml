@@ -1,0 +1,16 @@
+[color]
+page = "#12161c"
+ink = "#e6e9ee"
+symbol = "#1e242d"
+dark = "#9aa4b2"
+light = "#4a5462"
+tint = 12
+accent = 45
+
+[domain]
+analog = "#f0a050"
+tx = "#e05c6e"
+rx = "#58c7c0"
+sys = "#8a94a6"
+scan = "#b48ef0"
+ddr = "#e8d44d"

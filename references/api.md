@@ -1,0 +1,111 @@
+# rtlfig API
+
+All sizes are grid units (3 pt). Symbols are values; `put` draws them. Ports become anchors
+`"id.port"` that wires can use. The first of several ports is always the top or left one.
+`examples/symbols/symbols.png` shows every symbol below.
+
+## Canvas, placement and groups
+
+| Call | Use |
+|---|---|
+| `schematic({ ... })` | The figure: a page fitted to the drawing, on the grid, with the lint. One per file. |
+| `put(id, symbol, at: (x, y), anchor: "center", dir: "east", name: none, name-at: "south")` | Places `symbol` so that its port or box anchor (`"north-west"`, ...) `anchor` lies on `at`, facing `dir`. `name` is printed outside, on side `name-at`. Upright symbols (text in a head) face only east or west. |
+| `section(name, { ... })` | Named group in the SVG; the outermost ones are Inkscape layers. |
+| `grouped(name, { ... })` | Named group without a layer. |
+
+## Annotations
+
+| Call | Use |
+|---|---|
+| `note(pt, text, anchor: "center", pad: 0.8, size: small-size, weight: "regular", color: none)` | Text whose `anchor` side touches `pt` (with a small gap); checked by the lint. |
+| `region(a, b, title, dom: "sys", sub: none, clk: none)` | Shaded clock or power domain from corner `a` to `b`; `clk` is the height where its clock triangle sits on the left edge. Draw regions first. |
+| `span(x0, x1, y, title, color: none)` | Bracket over columns, e.g. module names above the regions. |
+| `legend(at, ((kind, color, text), ...))` | Line samples; `kind` is `"bus"`, `"sig"` or `"dash"`. |
+| `flag(pt, name, kind: "in", side: "west", color: none)` | Port of the figure at a wire end; `kind` is `"in"`, `"out"` or `"inout"`; `side` is where the flag and name lie. |
+| `pin(pt, name)` | Pin on a macro edge. |
+| `const(pt, value, side: "east")` | Constant driving a port, e.g. a mux input. |
+
+## Wires
+
+| Call | Use |
+|---|---|
+| `wire(p0, p1, ..., kind: "sig", color: none, arrow: true, both: false, dash: none)` | Rectilinear wire through points or anchors, arrow at the end. `kind: "bus"` is thick. `color` only for clocks. |
+| `hv(a, b)`, `vh(a, b)` | One-bend routes: `wire(..hv(a, b))`. |
+| `hvh(a, b, x: none)` | Two-bend route, with the vertical segment at `x` (default halfway). |
+| `dot(pt, color: none)` | Junction; every T-junction needs one. |
+| `width(pt, n, color: none)` | Width mark on a data bus. |
+
+Points are `(x, y)`, anchors `"id.port"`, or CeTZ expressions such as `(a, "-|", b)` =
+(b.x, a.y), `(a, "|-", b)` = (a.x, b.y), `(rel: (dx, dy), to: p)`.
+
+## Symbols and their ports
+
+Ports listed as `name` (side, facing east). `dom` is the clock domain (a name under `[domain]`
+in the theme: `sys`, `tx`, `rx`, `analog`, `scan`).
+`ports: ((name, side, pos[, label]), ...)` adds ports to boxes, with `pos` measured from the top
+(west and east sides) or from the left (north and south).
+
+**Storage and synchronization**
+
+| Symbol | Ports | Notes |
+|---|---|---|
+| `reg(small: false, dom: none)` | `d` W, `q` E, `clk` N, `en` W (head), `clr` E (head) | `small: true` for single bits and narrow signals. |
+| `sync(dom: none, reset: false)` | `d` W, `q` E; with `reset`: `rst` W | Two-flop synchronizer; `reset` draws a reset synchronizer. |
+| `ff(latch: false, preset: false, dom: none)` | `clk`, `d`, `set` W; `q`, `qn` E | Flip-flop or latch with pin names; upright. |
+| `ram(dual: true, dom: none)` | `clk`, `adr`, `we`, `d` W; `q` E (or `dq` E) | Upright. |
+| `fifo(lifo: false)` | `in` W, `out` E (LIFO: both W) | |
+| `array(dual: true)` | `adr` N, `out` E, `in` W | Addressable buffer. |
+| `cdc-fifo(title, sub: "cdc_fifo_gray", src: none, dst: none, ports: ())` | `in` W, `out` E; `ports: ((name, side, dy),)` | Straddles a boundary; halves in the two domain colours. |
+
+**Logic**
+
+| Symbol | Ports | Notes |
+|---|---|---|
+| `buf(inv: false)` | `in` W, `out` E | Inverter width is off the grid: place it by a port. |
+| `gate(op, n: 2, inv: false)` | `in0`.. W, `out` E | `op`: `"&"` AND, `"≥1"` OR, `"=1"` XOR, `"1"` buffer; `inv` negates. With 2 inputs the ports are 2 units above and below the centre. |
+| `mux(n, values: auto, sel: "south")` | `in0`.. W, `out` E, `sel` | `values` names the select value of each input. `demux(n)`: `in` W, `out0`.. E. |
+| `clock-gate(dom: none)` | `clk` W, `en` N, `out` E | Upright. |
+| `adder()`, `alu(title, small: false, op: false)` | `a`, `b` W, `out` E, `op` N | |
+| `compare(op)` | `a`, `b` W, `out` E | `op`: `"≥"`, `"="`, ... |
+| `multiplier` | `a`, `b` W, `hi`, `lo` E | A value, no call. |
+| `increment(title: "+1")` | `in` W, `out` E | |
+| `shift(s)`, `shifter(n: 1)` | `in` (or `a`, `b`) W, `out` E; shifter: `n` N, `s` S | `s` = -1 left, 1 right. |
+| `bit-adder(full: false)` | `a`, `b` N, `s` S, `co` E, `ci` W | |
+| `node(op)` | `in` W, `out` E, `n` N, `s` S | Circle, e.g. a sum. |
+| `lut`, `delay(title: "tpd")`, `cloud(title: none)` | `in` W, `out` E | `lut` is a value, no call. |
+
+**Blocks**
+
+| Symbol | Notes |
+|---|---|
+| `block(w, h, title:, sub:, pattern:, ports:, clocks: ())` | Rounded box; size defaults to 16 × 14. `pattern` draws an icon above the title; `clocks` names ports that get a clock notch. |
+| `fsm(w, h, title:, sub:, pattern:, ports:, dom:)` | State machine: corners in the domain colour. `sub` is a string or a list of lines. |
+| `headed(title, pattern, sub:, w: 18, body: 8, ports:, clocks:, dom:)` | Title in a coloured control head, pattern in the body; ports `in` and `out` at the body middle. Upright. |
+| `scan-chain(title, n: 8, ...)`, `reg-file(title, columns: ("addr", "data"), ...)` | `headed` with a chain or a table. |
+| `funnel(title, sub:, w: 16, h: 16, lanes: 4, ports:, split: false)` | Serializer, width converter or packer; `lanes` is a count or names, on the west side (east with `split`). |
+| `interface(w, h, title, groups, ports:)` | Bus port with `(name, arrow side, channels)` groups. |
+
+**Patterns** (for `block`, `fsm` and `headed`): `slots(n:)`, `queues(..names, depth:)`,
+`ring(..pointers, depth:)`, `entries(..names, rows:)`, `chain(n:)`, `fields(..names, added:,
+removed:)`, `frame(check:)`, `steps(limit:)`, `bits(value)`, `window(n:, first:, last:)`, `drop`,
+`clock-wave`, `pll-loop`. `queues`, `ring`, `entries` and `slots` need the taller body of
+`headed`.
+
+## Text and theme
+
+`txt(text, size:, weight:, color:)` is the only way to make text inside custom drawings.
+`title-size`, `small-size`, `heading-size`, `ink(dom)`, `tint(dom)`, `accent(dom)` and
+`pen(width-name, color:)` give theme values for custom symbols; `make(w, h, ports, body, ...)`
+builds a new symbol, see `rtl.typ`.
+
+## Lint findings
+
+| Finding | Fix |
+|---|---|
+| `slanted wire`, `off-grid wire` | Route with `hv`/`hvh` or move the port onto the grid. |
+| `wire ... through <id>` | Reroute around the symbol. |
+| `wire ... through text`, `text ... on symbol`, `texts overlap`, `text on a region border` | Move the note. |
+| `junction without dot at` | Add `dot(pt)`, or end the wire elsewhere. |
+| `wires overlap` | Two wires share a segment: separate them or merge them with a dot. |
+| `symbols overlap` | Move one. |
+| `<id>: text ... exceeds` | The title does not fit: widen the symbol or shorten the text. |
