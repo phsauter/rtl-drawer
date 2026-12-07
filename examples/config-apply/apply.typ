@@ -8,7 +8,7 @@
 #schematic({
   section("regions", {
     region((4, 26), (xb - 2, 156), "system clock", dom: "sys", sub: "clk_i", clk: 110)
-    region((xb + 2, 70), (262, 156), "TX PHY clock", dom: "tx", sub: "TXCLKOUTN", clk: 110)
+    region((xb + 2, 58), (262, 156), "TX PHY clock", dom: "tx", sub: "TXCLKOUTN", clk: 110)
   })
   section("modules", {
     span(4, xb - 2, 166, "alink_top")
@@ -16,12 +16,12 @@
   })
 
   section("software", {
-    put("regs", reg-file("alink_config_reg", columns: ("staged", "status"), w: 22, dom: "sys",
-      ports: (("apply", "east", 16),)), at: (34, 128.5))
+    put("regs", reg-file("alink_config_reg", columns: ("staged", "status"), w: 28, dom: "sys",
+      ports: (("apply", "east", 16),)), at: (31, 128.5))
     put("scan", block(22, 14, title: "alink_scan", sub: "shift, load chip",
       ports: (("req", "east", 6), ("grant", "east", 12), ("chain", "west", 7))), at: (34, 93))
-    wire("scan.chain", (0, 93))
-    flag((0, 93), "PHY scan chain", kind: "out")
+    wire("scan.chain", (4, 93))
+    flag((4, 93), "PHY scan chain", kind: "out")
   })
 
   section("apply FSM", {
@@ -35,7 +35,7 @@
     note((56, 121), "link_ctrl.apply", anchor: "south")
     wire("scan.req", "fsm.req")
     note((60, 94), "scan_req", anchor: "south")
-    wire("fsm.grant", "scan.grant")
+    wire("fsm.grant", "scan.grant", arrow: true)
     note((60, 88), "scan_grant", anchor: "south")
     // Registered, as it crosses into the TX PHY clock
     put("hold", reg(small: true, dom: "sys"), at: (114, 100), anchor: "d", name: "hold_o")
@@ -46,11 +46,11 @@
 
   section("staged settings", {
     put("cfg", reg(dom: "sys"), at: (100, 132), anchor: "d", name: "cfg_q")
-    wire("regs.out", (70, 125), (70, 132), "cfg.d", kind: "bus")
+    wire("regs.out", (70, 125), (70, 132), "cfg.d", kind: "vec")
     note((57, 125), "staged", anchor: "south")
-    wire("fsm.load", (92, 139), "cfg.en")
+    wire("fsm.load", (92, 139), "cfg.en", arrow: true)
     note((92, 110), "load", anchor: "west")
-    wire("cfg.q", (112, 132), (112, 146), (228, 146), (228, 131), kind: "bus")
+    wire("cfg.q", (112, 132), (112, 146), (228, 146), (228, 131), kind: "vec")
     note((150, 146), "tx_* timing", anchor: "south")
   })
 
@@ -60,15 +60,15 @@
       ports: (("axi", "west", 15), ("ctl", "east", 6),
         ("ctl-rx", "east", 12), ("block", "east", 18),
         ("drained", "east", 24))), at: (30, 47))
-    wire((0, 47), "dll.axi", kind: "bus")
-    flag((0, 47), "axi_tx_req_i")
-    wire("fsm.ctl", (79, 56), "dll.ctl")
+    wire((4, 47), "dll.axi", kind: "bus")
+    flag((4, 47), "axi_tx_req_i")
+    wire("fsm.ctl", (79, 56), "dll.ctl", kind: "vec")
     note((62, 56), "CTL: STOP, DRAINED, GO", anchor: "south")
-    wire("dll.ctl-rx", (88, 50), "fsm.ctl-rx")
+    wire("dll.ctl-rx", (88, 50), "fsm.ctl-rx", kind: "vec", arrow: true)
     note((62, 50), "CTL received", anchor: "south")
     wire("fsm.block", (97, 44), "dll.block")
     note((62, 44), "block, frame_stop", anchor: "south")
-    wire("dll.drained", (106, 38), "fsm.drained")
+    wire("dll.drained", (106, 38), "fsm.drained", arrow: true)
     note((62, 38), "drained, reported, out_idle", anchor: "south")
   })
 
@@ -86,7 +86,7 @@
     wire("s-th.q", "and-h.in0")
     wire("s-ah.q", "or-h.in1")
     wire("and-h.out", (134, 86), (134, 82), "or-h.in0")
-    wire("or-h.out", "fsm.held-ok")
+    wire("or-h.out", "fsm.held-ok", arrow: true)
     note((117, 80), "held_ok", anchor: "south")
     // may_hold = !apply_held || !pll_ready: the last hold has been released
     put("inv-a", buf(inv: true), at: (158, 76), anchor: "in", dir: "south")
@@ -99,7 +99,7 @@
     wire("inv-p.out", (146, y-pll), (146, 66), "or-m.in1")
     dot((146, 66))
     wire((146, 66), (146, 84), "and-h.in1")
-    wire("or-m.out", "fsm.may-hold")
+    wire("or-m.out", "fsm.may-hold", arrow: true)
     note((117, 68), "may_hold", anchor: "south")
   })
 
@@ -132,8 +132,8 @@
     wire("t-pr.q", "tx.pll")
   })
 
-  wire((270, y-pll), "s-pr.d")
+  wire((262, y-pll), "s-pr.d")
   dot((238, y-pll))
   wire((238, y-pll), "t-pr.d")
-  flag((270, y-pll), "PLLREADY", side: "east")
+  flag((262, y-pll), "PLLREADY", side: "east")
 })

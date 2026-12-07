@@ -68,7 +68,8 @@
 ////////////////
 
 #let record(kind, item) = draw.set-ctx(ctx => {
-  let r = ctx.at("rtl", default: (box: (), wire: (), note: (), dot: (), frame: (), text: ()))
+  let r = ctx.at("rtl", default: (box: (), wire: (), note: (), dot: (), frame: (), text: (),
+    arrow: (), flag: ()))
   r.at(kind).push(item)
   ctx.insert("rtl", r)
   ctx
@@ -169,6 +170,7 @@
         record("text", id + ": text " + repr((tw, th)) + " exceeds " + repr((s.text.w, s.text.h)))
       }
     }
+    if s.at("untitled", default: false) { record("text", id + ": block without a title") }
     let g = s.grow
     record("box", (x0: ox - hw - g, y0: oy - hh - g, x1: ox + hw + g, y1: oy + hh + g, id: id))
     if name != none {
@@ -373,6 +375,137 @@
 #let clock-wave = (P, w, h) => thin(P, (-5, -1.5), (-4, -1.5), (-4, 1.5), (-2, 1.5), (-2, -1.5),
   (0, -1.5), (0, 1.5), (2, 1.5), (2, -1.5), (4, -1.5), (4, 1.5), (5, 1.5))
 
+// Digits that count, with a +1 (or -1) on the way back from the output to the input
+#let counter(up: true) = (P, w, h) => {
+  for (i, d) in ("0", "0", "1").enumerate() {
+    let x = -5.5 + 2.6 * i
+    cell(P, x, -2, x + 2.6, 0)
+    draw.content(P((x + 1.3, -1)), txt(d))
+  }
+  thin(P, (2.3, -1), (3.4, -1), (3.4, 1.3), (-4.2, 1.3), (-4.2, 0.2), arrow: true)
+  draw.content(P((4.9, 0.1)), txt(if up { "+1" } else { "−1" }))
+}
+
+// Crossbar: every input wired to every output
+#let xbar(n: 3) = (P, w, h) => {
+  let pos(i) = 1.6 * (i - (n - 1) / 2)
+  for i in range(n) { for j in range(n) { thin(P, (-3, pos(i)), (3, pos(j))) } }
+  for i in range(n) {
+    for x in (-3, 3) {
+      draw.circle(P((x, pos(i))), radius: 0.35, fill: ink(none), stroke: none)
+    }
+  }
+}
+
+// Demultiplexer, one input to n outputs; merge: true turns it into a multiplexer
+#let fan(n: 3, merge: false) = (P, w, h) => {
+  let s = if merge { -1 } else { 1 }
+  let pos(i) = if n == 1 { 0 } else { 3.2 * (i / (n - 1) - 0.5) }
+  draw.line(..((-1.2 * s, -1.1), (-1.2 * s, 1.1), (1.2 * s, 2), (1.2 * s, -2)).map(P),
+    close: true, fill: paper, stroke: pen("detail"))
+  thin(P, (-4 * s, 0), (-1.2 * s, 0))
+  for i in range(n) { thin(P, (1.2 * s, pos(i)), (4 * s, pos(i))) }
+}
+
+// Pipeline cut: a register shown as one bar across the path
+#let cut = (P, w, h) => {
+  thin(P, (-4, 0), (4, 0))
+  draw.rect(P((-0.6, -2.4)), P((0.6, 2.4)), fill: ink(none), stroke: none)
+}
+
+// Addressed storage: a stack of words, each behind its address (at most 3 drawn)
+#let words(n: 3) = (P, w, h) => {
+  let n = calc.min(n, 3)
+  let k = (4 + 0.6) / n
+  for r in range(n) {
+    let y = 2 - k * r
+    cell(P, -3.6, y - k + 0.6, -2.2, y, fill: light)
+    cell(P, -2.2, y - k + 0.6, 3.6, y)
+  }
+}
+
+// Addressed storage behind its decoder, as array draws it; fixed: true shows fixed bits as rom
+#let storage(fixed: false) = (P, w, h) => {
+  cell(P, -2.6, -2, 2.6, 2)
+  for (c, x) in (-1.5, -0.5, 0.5, 1.5).enumerate() {
+    thin(P, (x / 4, 1.8), (x, 1.1), dash: (0.6pt, 0.6pt))
+    if fixed {
+      for r in range(3) {
+        let y = 0.55 - 0.85 * r
+        cell(P, x - 0.28, y - 0.28, x + 0.28, y + 0.28, fill: if calc.rem(r + c, 2) == 0 { paper }
+          else { ink(none) })
+      }
+    } else { draw.line(P((x, -1.6)), P((x, 0.9)), stroke: pen("detail")) }
+  }
+}
+
+// USB trident
+#let usb = (P, w, h) => {
+  thin(P, (-5, 0), (4.5, 0), arrow: true)
+  thin(P, (-2.5, 0), (-1, 1.6), (1.5, 1.6))
+  cell(P, 1.5, 1, 2.7, 2.2)
+  thin(P, (-0.5, 0), (1, -1.6), (2.5, -1.6))
+  cell(P, 2.5, -2.1, 3.5, -1.1, fill: dark)
+}
+
+// Connector shell with its pins, rows of the given counts (VGA: 5, 5, 5)
+#let connector(..rows) = (P, w, h) => {
+  let rows = if rows.pos() == () { (5, 5, 5) } else { rows.pos() }
+  let wide = calc.max(..rows)
+  let (x, y) = (0.7 * wide + 0.6, 0.6 * rows.len() + 0.3)
+  draw.line(..((-x, y), (x, y), (x - 0.8, -y), (-x + 0.8, -y)).map(P), close: true,
+    fill: paper, stroke: pen("detail"))
+  for (r, k) in rows.enumerate() {
+    for c in range(k) {
+      draw.circle(P((1.4 * (c - (k - 1) / 2) + 0.35 * (r - 1), 1.2 * ((rows.len() - 1) / 2 - r))),
+        radius: 0.3, fill: ink(none), stroke: none)
+    }
+  }
+}
+
+// Requests merging into one grant, picked in turn (round robin)
+#let arbiter(n: 3) = (P, w, h) => {
+  for i in range(n) {
+    let y = 1.4 * ((n - 1) / 2 - i)
+    thin(P, (-5.5, y), (-3, y), (-1.2, 0.3 * y))
+  }
+  draw.circle(P((0.3, 0)), radius: 1.5, fill: paper, stroke: pen("detail"))
+  draw.arc(P((0.3, 0)), start: 40deg, stop: 320deg, radius: 0.8, anchor: "origin",
+    stroke: pen("detail"),
+    mark: (end: ">", fill: ink(none), length: 0.7, width: 0.7,
+      stroke: pen("detail") + (thickness: 0pt)))
+  thin(P, (1.8, 0), (5.5, 0), arrow: true)
+}
+
+// Transfer cut at boundaries into unequal pieces
+#let split = (P, w, h) => {
+  let x = -5.6
+  for len in (3.4, 2, 4) {
+    cell(P, x, -0.9, x + len, 0.9, fill: light)
+    x += len + 1
+    if len != 4 { thin(P, (x - 0.5, -1.9), (x - 0.5, 1.9), dash: (1.2pt, 1pt)) }
+  }
+}
+
+// Bytes moved sideways from one row to the shifted next row
+#let realign = (P, w, h) => {
+  for (y, dx) in ((0.8, 0), (-2, 1.5)) {
+    for i in range(4) { cell(P, -5 + dx + 2.1 * i, y, -3 + dx + 2.1 * i, y + 1.2) }
+  }
+  for i in range(4) {
+    let x = -4 + 2.1 * i
+    thin(P, (x, 0.7), (x + 1.5, -0.7), arrow: true)
+  }
+}
+
+// Wide transfer in, narrow protocol out
+#let bridge = (P, w, h) => {
+  draw.line(..((-5.5, -0.8), (-2.8, -0.8), (-2.8, -1.4), (-1.2, 0), (-2.8, 1.4), (-2.8, 0.8),
+    (-5.5, 0.8)).map(P), close: true, fill: dark, stroke: pen("detail"))
+  cell(P, -1.2, -1.8, 1.2, 1.8)
+  for y in (-1.2, 0, 1.2) { thin(P, (1.2, y), (5.5, y), arrow: true) }
+}
+
 // Phase detector, oscillator and feedback
 #let pll-loop = (P, w, h) => {
   draw.circle(P((-3.6, 0.4)), radius: 1.1, fill: paper, stroke: pen("detail"))
@@ -398,7 +531,35 @@
 #let fill-area(P, p, pattern, w, h) = pattern(((x, y)) => P((p.at(0) + x, p.at(1) + y)), w, h)
 
 // Where the title goes when a pattern is above it
-#let below(w, h, pattern) = if pattern != none { (at: (0, -3.2), room: (w - 1, h - 7)) }
+// With a pattern, the title and the pattern below it are centred together as one unit
+#let text-height(sub) = 3.4 + 2.3 * if sub == none { 0 } else if type(sub) == str { 1 } else {
+  sub.len() }
+// Large blocks scale their pattern up, to at most twice its size
+#let stack-of(w, h, sub) = {
+  let t = text-height(sub)
+  let k = calc.max(1, calc.min(2, (h - t - 1.5) / 4, (w - 2) / 12))
+  let ih = calc.min(4 * k, h - t - 1.5)
+  let g = t + 0.6 + ih
+  (t: t, ih: ih, k: k, title: g / 2 - t / 2, icon: -g / 2 + ih / 2)
+}
+#let below(w, h, pattern, sub) = if pattern != none {
+  let st = stack-of(w, h, sub)
+  (at: (0, st.title), room: (w - 1, st.t))
+}
+#let icon(P, w, h, pattern, sub, pad) = {
+  let st = stack-of(w, h, sub)
+  pattern(((x, y)) => P((st.k * x, st.icon + st.k * y)), (w - pad) / st.k, st.ih / st.k)
+}
+
+// Fill of a block of a [kind]: its light shade, diluted to stay subtle
+#let kind-fill(kind) = {
+  assert(kind == none or kind in theme.kind, message: "unknown kind " + repr(kind)
+    + "; theme.toml [kind] has " + theme.kind.keys().join(", "))
+  if kind == none { paper } else {
+    color.mix((rgb(theme.kind.at(kind).first()), theme.color.kind * 1%),
+      (paper, (100 - theme.color.kind) * 1%), space: rgb)
+  }
+}
 
 // Box with an optional pattern above its title; clocks names the ports with a clock notch, for
 // blocks that work on a clock. Otherwise the region shows the clock.
@@ -408,37 +569,36 @@
            optional: false, kind: none) = {
   let (w, h) = if size.pos().len() == 2 { size.pos() } else { std }
   let pd = on-box(w, h, ports)
-  assert(kind == none or kind in theme.kind, message: "unknown kind " + repr(kind)
-    + "; theme.toml [kind] has " + theme.kind.keys().join(", "))
-  let fill = if kind == none { paper } else { rgb(theme.kind.at(kind).first()) }
+  let fill = kind-fill(kind)
   make(w, h, pd, P => {
     draw.rect(P((-w / 2, -h / 2)), P((w / 2, h / 2)), fill: fill, radius: 0.8,
       stroke: pen("symbol", dash: if optional { (2pt, 1.5pt) }))
-    if pattern != none { fill-area(P, (0, h / 2 - 4), pattern, w - 2.5, 4) }
+    if pattern != none { icon(P, w, h, pattern, sub, 2.5) }
     for c in clocks { notch(P, pd.at(c).slice(0, 2), pd.at(c).at(2)) }
-  }, title: title, sub: sub, ..below(w, h, pattern))
+  }, title: title, sub: sub, ..below(w, h, pattern, sub)) + (untitled: title in (none, ""))
 }
 
 // State machine: circled corners in the colour of its domain
-#let fsm(w, h, title: none, sub: none, pattern: none, ports: (), dom: none) = make(w, h,
-  on-box(w, h, ports), P => {
-    poly(P, rectangle(-w / 2, -h / 2, w / 2, h / 2))
+#let fsm(w, h, title: none, sub: none, pattern: none, ports: (), dom: none, kind: none) = make(
+  w, h, on-box(w, h, ports), P => {
+    poly(P, rectangle(-w / 2, -h / 2, w / 2, h / 2), fill: kind-fill(kind))
     for (x, y) in rectangle(-w / 2, -h / 2, w / 2, h / 2) {
       draw.circle(P((x, y)), radius: 1, fill: accent(dom), stroke: pen("symbol"))
     }
-    if pattern != none { fill-area(P, (0, h / 2 - 4), pattern, w - 4, 4) }
-  }, title: title, sub: sub, grow: 1, ..below(w, h, pattern))
+    if pattern != none { icon(P, w, h, pattern, sub, 4) }
+  }, title: title, sub: sub, grow: 1, ..below(w, h, pattern, sub))
 
 // State with its title in a control head, such as a buffer, table or counter; the pattern in the
 // body shows which. The data ports "in" and "out" are at the middle of the body; clocks is as for
 // block().
-#let headed(title, pattern, sub: none, w: 18, body: 8, ports: (), clocks: (), dom: none) = {
+#let headed(title, pattern, sub: none, w: 18, body: 8, ports: (), clocks: (), dom: none,
+             kind: none) = {
   let h = body + 7
   let (mid, neck) = ((body - h) / 2, body - h / 2)
   let data = h / 2 - mid
   let pd = on-box(w, h, (("in", "west", data), ("out", "east", data)) + ports)
   make(w, h, pd, P => {
-    poly(P, rectangle(-w / 2, -h / 2, w / 2, neck))
+    poly(P, rectangle(-w / 2, -h / 2, w / 2, neck), fill: kind-fill(kind))
     head(P, 0, neck, w, 6, dom: dom)
     for c in clocks { notch(P, pd.at(c).slice(0, 2), pd.at(c).at(2)) }
     fill-area(P, (0, mid), pattern, w - 3, body - 2)
@@ -581,7 +741,8 @@
     for x in (-3, -1, 1, 3) { draw.line(P((x, -3)), P((x, 3)), stroke: pen("symbol")) }
   })
 
-// Addressable buffer; dual adds a write port
+// Addressable buffer filled at run time; adr selects a word through the decoder, dual adds a
+// write port
 #let array(dual: true) = make(10, 10, (adr: (0, 5, "north", none), out: (5, 0, "east", none)) +
     if dual { ("in": (-5, 0, "west", none)) }, P => {
   poly(P, rectangle(-5, -5, 5, 5))
@@ -590,6 +751,62 @@
     thin(P, (x / 4, 4.5), (x, 3), dash: (0.8pt, 0.8pt))
   }
 })
+
+// ROM: words of fixed bits behind the address decoder; adr selects one
+#let rom = make(14, 14, (adr: (0, 7, "north", none), out: (7, 0, "east", none)), P => {
+  poly(P, rectangle(-7, -7, 7, 7))
+  let bits = ((1, 0, 1, 1), (0, 1, 1, 0), (1, 1, 0, 1))
+  for c in range(4) {
+    let x = -4.5 + 3 * c
+    thin(P, (x / 4, 6.5), (x, 5), dash: (0.8pt, 0.8pt))
+    for r in range(3) {
+      let y = 2.5 - 3 * r
+      cell(P, x - 1.3, y - 1.3, x + 1.3, y + 1.3)
+      draw.content(P((x, y)), txt(str(bits.at(r).at(c))))
+    }
+  }
+})
+
+// IEC 60617-12 element: a control block with the qualifier over a data block
+#let iec(qualifier, control: (), data: (), w: auto, dom: none) = {
+  let w = if w == auto { calc.max(12, 2 * calc.ceil((1.7 * qualifier.len() + 2) / 2)) } else { w }
+  let rows(ps) = calc.max(1, ..("west", "east").map(d => ps.filter(p => p.at(1) == d).len()))
+  let hc = if control == () { 6 } else { 6 + 3 * rows(control) }
+  let h = hc + 2 + 3 * rows(data)
+  h += calc.rem(h, 2)
+  let place(ps, top) = {
+    let (out, seen) = ((), (:))
+    for p in ps {
+      let (n, side) = p.slice(0, 2)
+      let i = seen.at(side, default: 0)
+      seen.insert(side, i + 1)
+      let k = ps.filter(q => q.at(1) == side).len()
+      let pos = if side in ("west", "east") { top + 3 * i }
+        else { calc.round(w * (i + 1) / (k + 1)) }
+      out.push((n, side, pos, p.at(2, default: none)))
+    }
+    out
+  }
+  let ports = place(control, 6) + place(data, hc + 2)
+  let split = h / 2 - hc
+  make(w, h, on-box(w, h, ports), P => {
+    if control == () { poly(P, rectangle(-w / 2, -h / 2, w / 2, h / 2)) } else {
+      poly(P, rectangle(-w / 2, -h / 2, w / 2, split))
+      head(P, 0, split, w, hc - 1, dom: dom)
+    }
+  }, title: qualifier, at: (0, h / 2 - 2.3), room: (w - 1, 3.4), upright: control != ())
+}
+
+// IEC memories: synchronous RAM written at G1 and clock 1C2, and ROM; size as "20 × 64b"
+#let iec-ram(size, words, dom: none) = iec("RAM " + size, dom: dom,
+  control: (("adr", "west", "A 0/" + str(words - 1)), ("we", "west", "G1"), ("clk", "west", "1C2")),
+  data: (("d", "west", "A,2D"), ("q", "east", "A")))
+#let iec-rom(size, words, dom: none) = iec("ROM " + size, dom: dom,
+  control: (("adr", "west", "A 0/" + str(words - 1)),), data: (("q", "east", "A"),))
+// IEC FIFO: push and pop count the fill level up and down; valid and ready show it
+#let iec-fifo(size, depth, dom: none) = iec("FIFO " + size, dom: dom,
+  control: (("push", "west", "C1/CT+"), ("pop", "west", "CT−"), ("valid", "east", "CT>0"),
+    ("ready", "east", "CT<" + str(depth))), data: (("d", "west", "1D"), ("q", "east", none)))
 
 // CDC FIFO: slots and clock notches in the colours of the two domains, title in an opaque head
 #let cdc-fifo(title, sub: "cdc_fifo_gray", src: none, dst: none, ports: ()) = {
@@ -643,16 +860,21 @@
 }, upright: true)
 
 // All muxes share the template's width, input pitch and taper, and print every select value
+// Wide enough for its select values, in even widths so the ports stay on the grid
 #let mux(n, values: auto, sel: "south", split: false) = {
+  let values = if values == auto { range(n).map(str) } else { values }
+  let w = 2 * calc.ceil((1.5 + 1.2 * calc.max(..values.map(v => v.len()))) / 2)
+  let w = calc.max(w, 4)
   let h = calc.max(4 * n, 9)
-  let edge = x => h / 2 - 2.5 * (if split { 2 - x } else { x + 2 }) / 4
+  let edge = x => h / 2 - 2.5 * (if split { w / 2 - x } else { x + w / 2 }) / w
   let many = range(n).map(i => (
     (if split { "out" } else { "in" }) + str(i), if split { "east" } else { "west" },
-    h / 2 - 2 * (n - 1) + 4 * i, if values == auto { str(i) } else { values.at(i) }))
+    h / 2 - 2 * (n - 1) + 4 * i, values.at(i)))
   let one = if split { ("in", "west", h / 2) } else { ("out", "east", h / 2) }
   let s = if split { -1 } else { 1 }
-  make(4, h, on-box(4, h, many + (one, ("sel", sel, 2)), edge: edge), P => poly(P,
-    ((-2 * s, h / 2), (2 * s, h / 2 - 2.5), (2 * s, -h / 2 + 2.5), (-2 * s, -h / 2))))
+  make(w, h, on-box(w, h, many + (one, ("sel", sel, w / 2)), edge: edge), P => poly(P,
+    ((-w / 2 * s, h / 2), (w / 2 * s, h / 2 - 2.5), (w / 2 * s, -h / 2 + 2.5),
+     (-w / 2 * s, -h / 2))))
 }
 #let demux = mux.with(split: true)
 
@@ -743,7 +965,7 @@
 #let delay(title: "tpd") = make(11, 4, ("in": (-5.5, 0, "west", none),
     out: (5.5, 0, "east", none)),
   P => draw.rect(P((-5.5, -2)), P((5.5, 2)), radius: 1.99, fill: paper, stroke: pen("symbol")),
-  sub: title, room: (10, 3.2))
+  sub: title, room: (10, 3.7))
 
 #let cloud(title: none) = make(11, 12, ("in": (-5.3, 0, "west", none), out: (4.1, 0, "east", none)),
   P => draw.hobby(..((-5.3, 0), (-4.9, 2.6), (-3.3, 3.2), (-1.4, 4.9), (2.6, 5.6), (3.9, 4.6),
@@ -755,17 +977,23 @@
 ///////////
 
 // Rectilinear wire through points; kind "bus" is thick, color takes a domain name or a colour
-#let wire(..pts, kind: "sig", color: none, arrow: true, both: false, dash: none) = {
+#let weight = (sig: "wire", vec: "vec", bus: "bus")
+#let wire(..pts, kind: "sig", color: none, arrow: false, both: false, dash: none) = {
+  assert(kind in weight, message: "wire kind is \"sig\", \"vec\" or \"bus\", not " + repr(kind))
   grouped(("wire", ..pts.pos().filter(p => type(p) == str)).join(" "), {
     let c = ink(color)
-    let m = if kind == "bus" { 2.4 } else { 1.5 }
+    let m = (sig: 1.5, vec: 1.9, bus: 2.4).at(kind)
     let mark = (fill: c, length: m, width: m, stroke: (paint: c, thickness: 0pt))
     if arrow or both { mark.insert("end", ">") }
     if both { mark.insert("start", ">") }
     draw.line(..pts.pos(), mark: mark,
-      stroke: pen(if kind == "bus" { "bus" } else { "wire" }, color: color,
-        dash: dash, join: "miter"))
-    draw.get-ctx(ctx => record("wire", pts.pos().map(p => resolve(ctx, p))))
+      stroke: pen(weight.at(kind), color: color, dash: dash, join: "miter"))
+    draw.get-ctx(ctx => {
+      let ps = pts.pos().map(p => resolve(ctx, p))
+      record("wire", ps)
+      if arrow or both { record("arrow", ps.last()) }
+      if both { record("arrow", ps.first()) }
+    })
   })
 }
 
@@ -806,14 +1034,17 @@
 // kind is "in" (drives the wire), "out" or "inout".
 #let flag(pt, name, kind: "in", side: "west", color: none) = {
   grouped("port " + name, {
-    let (nx, _) = normal.at(side)
-    let p(x, y) = (rel: (nx * x, y), to: pt)
+    // Centred on the boundary point pt, pointing in or out across it
+    let (nx, ny) = normal.at(side)
+    let p(x, y) = (rel: (nx * (x - 1.3) - ny * y, ny * (x - 1.3) + nx * y), to: pt)
     let shape = if kind == "in" { (p(0, 0), p(0.75, 0.75), p(2.6, 0.75),
       p(2.6, -0.75), p(0.75, -0.75)) }
       else if kind == "out" { (p(0, 0.75), p(1.85, 0.75), p(2.6, 0), p(1.85, -0.75), p(0, -0.75)) }
       else { (p(0, 0), p(0.75, 0.75), p(1.85, 0.75), p(2.6, 0), p(1.85, -0.75), p(0.75, -0.75)) }
     draw.line(..shape, close: true, fill: paper, stroke: pen("detail", color: color))
-    note(p(2.6, 0), name, anchor: side-of("west", side), color: color)
+    let away = (west: "east", east: "west", north: "south", south: "north").at(side)
+    note(p(2.6, 0), name, anchor: away, color: color)
+    draw.get-ctx(ctx => record("flag", resolve(ctx, pt)))
   })
 }
 
@@ -859,11 +1090,11 @@
   })
 }
 
-// Rows of (kind, colour, text); kind is "bus", "sig" or "dash"
+// Rows of (kind, colour, text); kind is a wire kind or "dash"
 #let legend(at, rows) = grouped("legend", for (i, (kind, color, body)) in rows.enumerate() {
   let (x, y) = (at.at(0), at.at(1) - 3.5 * i)
-  draw.line((x, y), (x + 6, y), stroke: pen(if kind == "bus" { "bus" } else { "wire" },
-    color: color, dash: if kind == "dash" { "dashed" } else { none }))
+  draw.line((x, y), (x + 6, y), stroke: pen(weight.at(kind, default: "wire"), color: color,
+    dash: if kind == "dash" { "dashed" } else { none }))
   note((x + 7, y), body, anchor: "west")
 })
 
@@ -939,6 +1170,11 @@
   for (i, a) in r.box.enumerate() {
     for b in r.box.slice(i + 1) {
       if overlap(a, b, 0) { out.push("symbols overlap: " + a.id + ", " + b.id) }
+      // Large symbols keep a gap a reader can see; small cells may abut
+      else if calc.min(a.x1 - a.x0, a.y1 - a.y0, b.x1 - b.x0, b.y1 - b.y0) >= 8 and overlap(
+        (x0: a.x0 - 1.5, x1: a.x1 + 1.5, y0: a.y0 - 1.5, y1: a.y1 + 1.5), b, 0) {
+        out.push("symbols closer than 3 units: " + a.id + ", " + b.id)
+      }
     }
     for n in r.note { if overlap(a, n, 0) { out.push("text " + n.id + " on symbol " + a.id) } }
   }
@@ -950,6 +1186,22 @@
       for (p, q) in (((x0, y0), (x0, y1)), ((x1, y0), (x1, y1)), ((x0, y0), (x1, y0)),
                      ((x0, y1), (x1, y1))) {
         if inside(p, q, a, 0) >= 0 { out.push("text " + a.id + " on a region border") }
+      }
+    }
+  }
+  // Ports sit on a module or region boundary, and the flag shows the direction without an arrow
+  let fr = r.frame.map(((a, b)) => (x0: calc.min(a.at(0), b.at(0)), x1: calc.max(a.at(0),
+    b.at(0)), y0: calc.min(a.at(1), b.at(1)), y1: calc.max(a.at(1), b.at(1))))
+  for f in r.flag {
+    if r.arrow.any(a => near(a.at(0), f.at(0)) and near(a.at(1), f.at(1))) {
+      out.push("arrow into port flag at " + show-pt(f) + ": draw that wire with arrow: false")
+    }
+    if fr.len() > 0 {
+      let on(b) = ((near(f.at(0), b.x0) or near(f.at(0), b.x1)) and b.y0 - 0.01 <= f.at(1)
+        and f.at(1) <= b.y1 + 0.01) or ((near(f.at(1), b.y0) or near(f.at(1), b.y1))
+        and b.x0 - 0.01 <= f.at(0) and f.at(0) <= b.x1 + 0.01)
+      if not fr.any(on) {
+        out.push("port flag off the boundary at " + show-pt(f) + ": put it on a region edge")
       }
     }
   }

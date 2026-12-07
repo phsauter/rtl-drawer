@@ -47,15 +47,15 @@
       dot((30, 132), color: "analog")
       wire((30, 132), "cg.clk", color: "analog")
       wire("ser.div", "div.in", color: "analog")
-      wire((4, y-pll), "pll.ref", color: "analog")
-      wire("cg.out", (4, 132), color: "analog")
-      wire("ser.tx", (4, y-txd))
-      wire((4, y-rxd), "des.rx")
-      wire(..hv((4, 46), "des.cin"), color: "analog")
+      wire((8, y-pll), "pll.ref", color: "analog")
+      wire("cg.out", (8, 132), color: "analog")
+      wire("ser.tx", (8, y-txd))
+      wire((8, y-rxd), "des.rx")
+      wire(..hv((8, 46), "des.cin"), color: "analog")
       for (y, n, kind) in ((y-pll, "clk_ref", "in"), (132, "clk_fwd_out", "out"),
                            (y-txd, "tx", "out"),
                            (y-rxd, "rx", "in"), (46, "clk_fwd_in", "in")) {
-        flag((4, y), n, kind: kind)
+        flag((8, y), n, kind: kind)
       }
     })
     // Word clocks: the scan chain selects the polarity, CKBUFX4 drives the pin
@@ -72,7 +72,7 @@
         wire(..hvh(p + "i.out", p + "m.in1", x: 59), color: dom)
         wire(p + "m.out", p + "o.in", color: dom)
         wire(p + "o.out", (xp, y), color: dom, arrow: false)
-        note((35, y), net, anchor: "south-west", color: dom)
+        if p == "tx" { note((35, y), net, anchor: "south-west", color: dom) } else { note((31, y + 4), net, anchor: "east", color: dom) }
       })
     }
     wire("div.out", (47, y-txc), color: "tx", arrow: false)
@@ -89,12 +89,12 @@
     })
 
     section("scan chain", {
-      put("chain", scan-chain("PHY scan chain", sub: "configuration", w: 36, body: 10,
+      put("chain", scan-chain("PHY scan chain", sub: "configuration", w: 40, body: 10,
         dom: "scan", clocks: ("clk",), ports: (("clk", "east", 3), ("i", "east", 8),
-        ("o", "east", 16), ("tx", "north", 12), ("rx", "north", 31))),
-        at: (69, y-sck), anchor: "clk")
-      wire("chain.rx", "rxm.sel")
-      wire("chain.tx", (45, 74), (64, 74), "txm.sel")
+        ("o", "east", 16), ("tx", "north", 20), ("rx", "north", 39))),
+        at: (65, y-sck), anchor: "clk")
+      wire("chain.rx", "rxm.sel", arrow: true)
+      wire("chain.tx", (45, 74), (64, 74), "txm.sel", arrow: true)
       note((65, 16), "CLKEDGESELRX", anchor: "west")
       note((63, 74), "CLKEDGESELTX", anchor: "south-east")
     })
@@ -112,34 +112,34 @@
     put("fsm", fsm(24, 28, title: "TX FSM", sub: ("warm-up", "sync", "idle", "run"), dom: "tx",
       ports: (("pll", "west", 4), ("en", "west", 14), ("state", "west", 23),
         ("hold", "east", 4), ("hso", "east", 9), ("hsi", "east", 14),
-        ("rt", "south", 4), ("valid", "south", 14), ("ready", "south", 20))), at: (146, 142))
+        ("rt", "south", 8), ("valid", "south", 14), ("ready", "south", 20))), at: (146, 142))
     // Synchronizers are just behind the boundary that their input crosses
     put("syp", sync(dom: "tx"), at: (xp + 3, y-pll), anchor: "d", name: "sync", name-at: "north")
     put("syh", sync(dom: "tx"), at: (xc - 4, y-pll), anchor: "d", dir: "west", name: "sync",
       name-at: "north")
-    put("syt", sync(dom: "tx"), at: (180, 167), anchor: "d", dir: "south", name: "sync",
+    put("syt", sync(dom: "tx"), at: (198, 167), anchor: "d", dir: "south", name: "sync",
       name-at: "east")
     put("txm", mux(4, values: ("W", "S", "–", "R"), sel: "north"), at: (114, y-txd), dir: "west")
-    put("start", fsm(18, 14, title: "frame start", sub: "token, gap", dom: "tx", ports: (
+    put("start", fsm(22, 14, title: "frame start", sub: "token, gap", dom: "tx", ports: (
       ("ready", "west", 4), ("valid", "west", 10), ("token", "east", 4), ("last", "south", 5),
-      ("pop", "south", 13))), at: (188, 123))
+      ("pop", "south", 13))), at: (190, 123))
 
     wire("pll.rdy", "syp.d")
     wire("syp.q", "fsm.pll")
     wire("syh.q", "fsm.hold")
-    wire((227, y-pll), "syh.d")
-    flag((227, y-pll), "hold_i", side: "east")
+    wire((xc - 1, y-pll), "syh.d")
+    flag((xc - 1, y-pll), "hold_i", side: "east")
     wire(..vh("syt.q", "fsm.hsi"))
-    wire((183, 174), (180, 174), "syt.d")
-    flag((183, 174), "training_handshake_i", side: "east")
-    wire("fsm.hso", (170, 147), (170, 178), (183, 178), arrow: false)
-    flag((183, 178), "training_handshake_o", side: "east", kind: "out")
+    wire((198, 170), "syt.d")
+    flag((198, 170), "training_handshake_i", side: "north")
+    wire("fsm.hso", (170, 147), (170, 170))
+    flag((170, 170), "training_handshake_o", side: "north", kind: "out")
 
-    wire(..hv("fsm.en", "cg.en"))
-    wire(..hv("fsm.state", "txm.sel"))
+    wire(..hv("fsm.en", "cg.en"), arrow: true)
+    wire(..hv("fsm.state", "txm.sel"), kind: "vec", arrow: true)
     note((124, 133), "state", anchor: "south")
     wire("txm.out", "txd.in", kind: "bus")
-    for (i, v) in ("8'hAA  Tx_Warmup", "8'hFF  Tx_Synch2", "8'h00  otherwise").enumerate() {
+    for (i, v) in ("8'hAA Tx_Warmup", "8'hFF Tx_Synch2", "8'h00 otherwise").enumerate() {
       const("txm.in" + str(i), v)
     }
     wire("ftx.out", "txm.in3", kind: "bus")
@@ -147,19 +147,19 @@
     width((150, y-tx), 8)
 
     // Resets the RX FSM together with the TX
-    put("rti", buf(inv: true), at: (138, 100), dir: "south")
-    put("rta", gate("&"), at: (140, 92), dir: "south")
+    put("rti", buf(inv: true), at: (142, 100), dir: "south")
+    put("rta", gate("&"), at: (144, 92), dir: "south")
     wire("fsm.rt", "rti.in")
-    note((138, 115), "rx_retrain", anchor: "west")
+    note((143, 115), "rx_retrain", anchor: "west")
     wire("rti.out", "rta.in0")
-    wire((150, 99), (142, 99), "rta.in1")
-    flag((150, 99), "rst_ni", side: "east")
+    wire((150, 86), (150, 99), (146, 99), "rta.in1")
+    flag((150, 86), "rst_ni", side: "south")
     wire(..vh("fsm.ready", "start.ready"))
     note((161, 126), "ready, pause", anchor: "south-west")
-    wire(..hv("start.valid", "fsm.valid"))
+    wire(..hv("start.valid", "fsm.valid"), arrow: true)
     note((161, 120), "valid", anchor: "south-west")
     wire("ftok.out", "start.token")
-    wire(..vh("start.pop", "ftx.rdy"))
+    wire(..vh("start.pop", "ftx.rdy"), arrow: true)
     note((198, 109), "ready", anchor: "south-west")
     dot((184, y-tx))
     wire((184, y-tx), "start.last")
@@ -179,8 +179,8 @@
       ("synch", "north", 6), ("reading", "north", 14), ("valid", "east", 6))), at: (134, 8))
     put("rst", sync(dom: "rx", reset: true), at: (128, 74), anchor: "q", dir: "west",
       name: "rstgen (4 stages)")
-    put("del", fsm(..std, title: "delineator", pattern: window(), dom: "rx", ports: (
-      ("i", "west", 7), ("o", "east", 7), ("valid", "south", 8))), at: (177, y-rx))
+    put("del", fsm(18, 14, title: "delineator", pattern: window(), dom: "rx", ports: (
+      ("i", "west", 7), ("o", "east", 7), ("valid", "south", 8))), at: (178, y-rx))
     put("drop", block(title: "overflow", sub: "drop, abort", pattern: drop, ports: (
       ("i", "west", 7), ("o", "east", 7))), at: (199, y-rx))
 
@@ -194,17 +194,17 @@
     wire(..hvh("dq.q", "shf.b", x: 152), kind: "bus")
     width((140, 48), 8)
     wire("det.o", "sh.d", kind: "bus")
-    wire(..hv("sh.q", "shf.s"), kind: "bus")
+    wire(..hv("sh.q", "shf.s"), kind: "vec")
     width((156.5, 28), 4)
     wire("rxf.synch", "det.synch")
     wire("det.reading", "rxf.reading")
     note((130, 17.5), "synch", anchor: "east")
     note((138, 17.5), "reading", anchor: "west")
     wire(..vh("rta.out", "rst.rst"), arrow: false)
-    wire("rst.q", (121, 74), (121, 8), "rxf.rst")
+    wire("rst.q", (121, 74), (121, 8), "rxf.rst", arrow: true)
     wire(..hv("rxf.valid", "del.valid"))
     note((146, 8), "valid", anchor: "south-west")
-    for (a, b, x, n) in (("shf.out", "del.i", 165, 8), ("del.o", "drop.i", 186.5, 9),
+    for (a, b, x, n) in (("shf.out", "del.i", 165.5, 8), ("del.o", "drop.i", 189, 9),
                          ("drop.o", "frx.in", 208.5, 10)) {
       wire(a, b, kind: "bus")
       width((x, y-rx), n)
@@ -227,8 +227,8 @@
         ("e", "east", 7), ("s1", "south", 4))), at: (x1, y-tx))
       put("rep", headed("replay", ring("wr", "done", "rd", "rel"), sub: "until acked", w: 20,
         dom: "sys", ports: (("s", "south", 10),)), at: (x2 + 10, y-tx), anchor: "in", dir: "west")
-      put("enc", funnel("encoder", sub: "pack beats", lanes: channels, ports: (("e", "west", 8),
-        ("w", "east", 8), ("s1", "south", 12), ("s2", "south", 4))), at: (x3, y-tx), dir: "west")
+      put("enc", funnel("encoder", sub: "pack beats", w: 18, lanes: channels, ports: (("e", "west", 8),
+        ("w", "east", 8), ("s1", "south", 13), ("s2", "south", 5))), at: (x3, y-tx), dir: "west")
 
       wire("axi.tx", "enc.e", kind: "bus")
       wire("enc.w", "rep.in", kind: "bus")
@@ -244,8 +244,8 @@
       put("dfr", block(title: "deframer", sub: "check CRC",
         pattern: frame(check: true), ports: (("w", "west", 7),
         ("e", "east", 7), ("n2", "north", 12))), at: (x1, y-rx))
-      put("dec", funnel("decoder", sub: "seq check", lanes: channels, split: true, ports: (
-        ("w", "west", 8), ("e", "east", 8), ("n", "north", 8))), at: (x2, y-rx))
+      put("dec", funnel("decoder", sub: "seq check", w: 18, lanes: channels, split: true, ports: (
+        ("w", "west", 8), ("e", "east", 8), ("n", "north", 9))), at: (x2, y-rx))
       put("sto", headed("RX storage", queues(..channels), w: 20, body: 12, dom: "sys",
         ports: (("n", "north", 10),)), at: (x3 - 10, y-rx), anchor: "in")
       wire("frx.out", "dfr.w", kind: "bus")
@@ -258,10 +258,10 @@
 
     section("link control", {
       // The received control block frees replay frames and credits
-      wire(..vh("dfr.n2", "cre.in"), dash: "dashed")
+      wire(..vh("dfr.n2", "cre.in"), kind: "vec", dash: "dashed")
       note((277, 80), "control block", anchor: "south-west")
       dot((x2, 80))
-      wire((x2, 80), "rep.s", dash: "dashed")
+      wire((x2, 80), "rep.s", kind: "vec", dash: "dashed")
       note((x2, 91), "ack, nak", anchor: "west")
       note((315, 80), "delivered", anchor: "south-east")
       wire("cre.may", "enc.s1")
@@ -269,9 +269,9 @@
       note((x3 - 4, 94.5), "may_send", anchor: "east")
       note((x3 + 4, 94.5), "sent", anchor: "west")
       // What the next control block to the remote reports
-      wire("sto.n", (x3, 70), (x1 - 4, 70), "out.s1", dash: "dashed")
+      wire("sto.n", (x3, 70), (x1 - 4, 70), "out.s1", kind: "vec", dash: "dashed", arrow: true)
       dot((x2, 70))
-      wire("dec.n", (x2, 70), dash: "dashed", arrow: false)
+      wire("dec.n", (x2, 70), kind: "vec", dash: "dashed", arrow: false)
       note((x3 - 1, 70), "delivered", anchor: "south-east")
       note((x2 - 1, 70), "rx_seq, nak_req", anchor: "south-east")
     })
@@ -281,16 +281,16 @@
         ports: (("clk", "west", 4), ("din", "west", 9), ("dout", "west", 17), ("e", "east", 10))),
         at: (252, -11))
       put("sys", sync(dom: "sys"), at: (xc + 4, y-sdo), anchor: "d", name: "sync")
-      put("regs", reg-file("alink_config_reg", w: 24, dom: "sys"), at: (x1 + 8, -11),
+      put("regs", reg-file("alink_config_reg", w: 28, dom: "sys"), at: (x1 + 8, -11),
         anchor: "in")
       // Two-phase clock, divided from clk_i
-      wire("scan.clk", "chain.clk", color: "scan")
+      wire("scan.clk", "chain.clk", color: "scan", arrow: true)
       note((160, y-sck), "scan_phi, scan_phi_bar: two phases from clk_i", anchor: "south",
         color: "scan")
       wire("scan.din", "chain.i")
       wire("chain.o", "sys.d")
       wire("sys.q", "scan.dout")
-      wire("scan.e", "regs.in", kind: "bus", both: true)
+      wire("scan.e", "regs.in", kind: "vec", both: true)
     })
   })
 
@@ -303,6 +303,7 @@
   })
   legend((312, 32), (
     ("bus", none, "data"),
+    ("vec", none, "multi-bit"),
     ("sig", none, "control"),
     ("dash", none, "link control"),
     ("sig", "analog", "macro clock"),

@@ -5,7 +5,9 @@ home=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 fail=0
 for fig in "$home"/examples/*/*.typ; do
   echo "== ${fig#$home/}"
-  "$home/bin/rtlfig" "$fig" || fail=1
+  # The symbol sheet is a reference, not a figure for a page
+  max=480x300; [[ $fig == */symbols.typ ]] && max=800x420
+  RTLFIG_MAX=$max "$home/bin/rtlfig" "$fig" || fail=1
 done
 echo "== dark theme"
 "$home/bin/rtlfig" --theme "$home/examples/dark-theme/theme.toml" \

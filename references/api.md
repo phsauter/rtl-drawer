@@ -20,16 +20,16 @@ All sizes are grid units (3 pt). Symbols are values; `put` draws them. Ports bec
 | `note(pt, text, anchor: "center", pad: 0.8, size: small-size, weight: "regular", color: none)` | Text whose `anchor` side touches `pt` (with a small gap); checked by the lint. |
 | `region(a, b, title, dom: "sys", sub: none, clk: none)` | Shaded clock or power domain from corner `a` to `b`; `clk` is the height where its clock triangle sits on the left edge. With `dom: none`, an unfilled module boundary. Draw regions first, domains before modules. |
 | `span(x0, x1, y, title, color: none)` | Bracket over columns, e.g. module names above the regions. |
-| `legend(at, ((kind, color, text), ...))` | Line samples; `kind` is `"bus"`, `"sig"` or `"dash"`. |
-| `flag(pt, name, kind: "in", side: "west", color: none)` | Port of the figure at a wire end; `kind` is `"in"`, `"out"` or `"inout"`; `side` is where the flag and name lie, the side away from the wire: a wire coming from the east needs `side: "west"`, one coming from above needs a `side` of `"west"` or `"east"`, never `"south"`. |
+| `legend(at, ((kind, color, text), ...))` | Line samples; `kind` is a wire kind or `"dash"`. |
+| `flag(pt, name, kind: "in", side: "west", color: none)` | Port, centred on `pt`, which must lie on a region edge (the lint checks it); `kind` is `"in"`, `"out"` or `"inout"`; `side` is the edge it sits on, `"west"`, `"east"`, `"north"` or `"south"`, and the name lies outside. The wire ends at `pt` without an arrow. |
 | `pin(pt, name)` | Pin on a macro edge. |
-| `const(pt, value, side: "east")` | Constant driving a port, e.g. a mux input. |
+| `const(pt, value, side: "east")` | Constant on a 3-unit stub driving a port; write `value` as a SystemVerilog literal. |
 
 ## Wires
 
 | Call | Use |
 |---|---|
-| `wire(p0, p1, ..., kind: "sig", color: none, arrow: true, both: false, dash: none)` | Wire through points or anchors, arrow at the end; consecutive points must share x or y. `kind: "bus"` is thick. `color` only for clocks. |
+| `wire(p0, p1, ..., kind: "sig", color: none, arrow: false, both: false, dash: none)` | Wire through points or anchors, `arrow: true` for an arrowhead at the end; consecutive points must share x or y. `kind`: `"sig"` thin (single bit), `"vec"` medium (multi-bit), `"bus"` thick (wide data). `color` only for clocks. |
 | `hv(a, b)`, `vh(a, b)` | One-bend routes: `wire(..hv(a, b))`. |
 | `hvh(a, b, x: none)` | Two-bend route, with the vertical segment at `x` (default halfway). |
 | `dot(pt, color: none)` | Junction; every T-junction needs one. |
@@ -54,7 +54,11 @@ in the theme: `sys`, `tx`, `rx`, `analog`, `scan`).
 | `ff(latch: false, preset: false, dom: none)` | `clk`, `d`, `set` W; `q`, `qn` E | Flip-flop or latch with pin names; upright. |
 | `ram(dual: true, dom: none)` | `clk`, `adr`, `we`, `d` W; `q` E (or `dq` E) | Upright. |
 | `fifo(lifo: false)` | `in` W, `out` E (LIFO: both W) | |
-| `array(dual: true)` | `adr` N, `out` E, `in` W | Addressable buffer. |
+| `array(dual: true)` | `adr` N, `out` E, `in` W | Addressable buffer filled at run time; wire the address or select into `adr`. |
+| `rom` | `adr` N, `out` E | ROM, words fixed at design time. |
+| `iec(qualifier, control: (), data: (), w: auto, dom: none)` | as given | IEC 60617-12 element: a common control block with the qualifying symbol and the common inputs, on a data block with the per-section ports. Ports are `(name, side[, label])`, label in dependency notation (`A 0/15`, `G1`, `1C2`, `A,2D`), placed 3 units apart in order. |
+| `iec-ram(size, words)`, `iec-rom(size, words)` | `adr`, `we`, `clk` W (control); `d` W, `q` E (data) | IEC RAM and ROM (ROM: `adr`, `q` only); `size` as `"20 × 64b"`. |
+| `iec-fifo(size, depth)` | `push`, `pop` W, `valid`, `ready` E (control); `d` W, `q` E | IEC FIFO. |
 | `cdc-fifo(title, sub: "cdc_fifo_gray", src: none, dst: none, ports: ())` | `in` W, `out` E; `ports: ((name, side, dy),)` | Straddles a boundary; halves in the two domain colours. |
 
 **Logic**
@@ -63,7 +67,7 @@ in the theme: `sys`, `tx`, `rx`, `analog`, `scan`).
 |---|---|---|
 | `buf(inv: false)` | `in` W, `out` E | Inverter width is off the grid: place it by a port. |
 | `gate(op, n: 2, inv: false)` | `in0`.. W, `out` E | `op`: `"&"` AND, `"≥1"` OR, `"=1"` XOR, `"1"` buffer; `inv` negates. With 2 inputs the ports are 2 units above and below the centre. |
-| `mux(n, values: auto, sel: "south")` | `in0`.. W, `out` E, `sel` | `values` names the select value of each input. `demux(n)`: `in` W, `out0`.. E. |
+| `mux(n, values: auto, sel: "south")` | `in0`.. W, `out` E, `sel` | `values` names the select value of each input; the width grows to fit them (4, 6, 8...). `demux(n)`: `in` W, `out0`.. E. |
 | `clock-gate(dom: none)` | `clk` W, `en` N, `out` E | Upright. |
 | `adder()`, `alu(title, small: false, op: false)` | `a`, `b` W, `out` E, `op` N | |
 | `compare(op)` | `a`, `b` W, `out` E | `op`: `"≥"`, `"="`, ... |
@@ -79,17 +83,24 @@ in the theme: `sys`, `tx`, `rx`, `analog`, `scan`).
 | Symbol | Notes |
 |---|---|
 | `block(w, h, title:, sub:, pattern:, ports:, clocks: (), optional: false, kind: none)` | Rounded box; size defaults to 16 × 14. `pattern` draws an icon above the title; `clocks` names ports that get a clock notch; `optional` dashes the outline; `kind` fills it by function: `"core"`, `"memory"`, `"interconnect"`, `"accelerator"`, `"peripheral"`, `"background"`. No `dom`: a block's clock domain is the region it is in. |
-| `fsm(w, h, title:, sub:, pattern:, ports:, dom:)` | State machine: corners in the domain colour. `sub` is a string or a list of lines. |
-| `headed(title, pattern, sub:, w: 18, body: 8, ports:, clocks:, dom:)` | Title in a coloured control head, pattern in the body; ports `in` and `out` at the body middle. Upright. |
+| `fsm(w, h, title:, sub:, pattern:, ports:, dom:, kind:)` | State machine: corners in the domain colour, `kind` fill as for `block`. `sub` is a string or a list of lines. |
+| `headed(title, pattern, sub:, w: 18, body: 8, ports:, clocks:, dom:, kind:)` | Title in a coloured control head, pattern in the body; ports `in` and `out` at the body middle. Upright. |
 | `scan-chain(title, n: 8, ...)`, `reg-file(title, columns: ("addr", "data"), ...)` | `headed` with a chain or a table. |
 | `funnel(title, sub:, w: 16, h: 16, lanes: 4, ports:, split: false)` | Serializer, width converter or packer; `lanes` is a count or names, on the west side (east with `split`). |
 | `interface(w, h, title, groups, ports:)` | Bus port with `(name, arrow side, channels)` groups. |
 
-**Patterns** (for `block`, `fsm` and `headed`): `slots(n:)`, `queues(..names, depth:)`,
-`ring(..pointers, depth:)`, `entries(..names, rows:)`, `chain(n:)`, `fields(..names, added:,
-removed:)`, `frame(check:)`, `steps(limit:)`, `bits(value)`, `window(n:, first:, last:)`, `drop`,
-`clock-wave`, `pll-loop`. `queues`, `ring`, `entries` and `slots` need the taller body of
-`headed`.
+**Patterns** (for `block`, `fsm` and `headed`). Functions, called even without arguments
+(`pattern: slots()`): `slots(n:)`, `queues(..names, depth:)`, `ring(..pointers, depth:)`,
+`entries(..names, rows:)`, `chain(n:)`, `fields(..names, added:, removed:)` (at least one
+name), `frame(check:)`, `steps(limit:)`, `bits(value)`, `window(n:, first:, last:)`,
+`counter(up:)` (counter), `xbar(n:)` (crossbar), `arbiter(n:)` (arbitration), `fan(n:, merge:)`
+(demux, or mux with `merge: true`), `connector(..rows)` (pin connector, default VGA 5/5/5), `words(n:)`
+(addressed storage: memory, ROM, program buffer), `storage(fixed:)` (the `array` symbol as an
+icon; `fixed: true` the `rom` symbol).
+Values, used
+without parentheses (`pattern: drop`): `drop`, `clock-wave`, `pll-loop`, `split` (splitter),
+`realign` (byte shift), `bridge` (protocol conversion), `cut` (pipeline cut), `usb` (USB). `queues`,
+`ring`, `entries` and `slots` need the taller body of `headed`.
 
 ## Sizes and port offsets
 
@@ -112,6 +123,7 @@ ports you list.
 | `ram(dual: false)` | 10 × 21 | `clk` (-5, 8.5), `adr` (-5, 5.5), `we` (-5, 2.5), `dq` (5, -5.5) |
 | `fifo()` | 10 × 10 | `in` (-4, 0), `out` (5, 0) |
 | `array()` | 10 × 10 | `adr` (0, 5), `out` (5, 0), `in` (-5, 0) |
+| `rom` | 14 × 14 | `adr` (0, 7), `out` (7, 0) |
 | `cdc-fifo(..)` | 18 × 15 | `in` (-9, -3.5), `out` (9, -3.5) |
 | `buf()` | 4.38 × 5 | `in` (-2.19, 0), `out` (2.19, 0) |
 | `buf(inv: true)` | 5.38 × 5 | `in` (-2.69, 0), `out` (2.69, 0) |

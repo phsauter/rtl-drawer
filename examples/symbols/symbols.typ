@@ -12,7 +12,7 @@
    ("latch", ff(latch: true)), ("ram dual", ram(dom: "sys")), ("ram single", ram(dual: false))),
   (("fsm", fsm(10, 10, dom: "tx", ports: (("in", "west", 5), ("out", "east", 5)))),
    ("fifo", fifo()), ("lifo", fifo(lifo: true)), ("array dual", array()),
-   ("array single", array(dual: false)), ("cdc-fifo", cdc-fifo("data", src: "tx", dst: "sys")),
+   ("array single", array(dual: false)), ("rom", rom), ("iec-ram", iec-ram("16 × 32b", 16)), ("iec-rom", iec-rom("8 × 32b", 8)), ("iec-fifo", iec-fifo("8 × 32b", 8)), ("cdc-fifo", cdc-fifo("data", src: "tx", dst: "sys")),
    ("lut", lut), ("cloud", cloud())),
   (("adder", adder()), ("adder small", adder(small: true)), ("alu", alu("ALU", op: true)),
    ("compare", compare("≥")), ("multiplier", multiplier), ("increment", increment()),
@@ -39,12 +39,18 @@
   ("slots()", slots(), 8), ("queues(..)", queues("AW", "W", "AR", "R", "B"), 12),
   ("ring(..)", ring("rd", "wr"), 8), ("entries(..)", entries("v", "tag", "data"), 10),
   ("chain()", chain(), 8), ("steps()", steps(), 8), ("steps(limit)", steps(limit: true), 8),
+  ("counter()", counter(), 8), ("xbar()", xbar(), 8), ("arbiter()", arbiter(), 8),
+  ("split", split, 8), ("realign", realign, 8), ("words()", words(), 8), ("bridge", bridge, 8),
 )
 #let icons = (
   ("frame()", frame()), ("frame(check)", frame(check: true)),
   ("fields(..)", fields("hdr", "data", "crc", added: (0,), removed: (2,))),
   ("bits(..)", bits("00001111")), ("window()", window()), ("drop", drop),
   ("clock-wave", clock-wave), ("pll-loop", pll-loop), ("chain()", chain(n: 3)),
+  ("counter()", counter()), ("counter(down)", counter(up: false)), ("xbar()", xbar()),
+  ("arbiter()", arbiter()), ("split", split), ("realign", realign), ("bridge", bridge),
+  ("fan()", fan()), ("fan(merge)", fan(merge: true)), ("cut", cut), ("words()", words()), ("storage()", storage()), ("storage(fixed)", storage(fixed: true)),
+  ("connector()", connector()), ("usb", usb),
 )
 
 #schematic({
